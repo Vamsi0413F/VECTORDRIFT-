@@ -209,3 +209,123 @@ function renderMoves() {
   }
 }
 
+async function handleMove(dirIndex, isReplay = false) {
+  if (isAnimating) return;
+  if (!isReplay) {
+    clearSolutionVisuals();
+  }
+  const sim = simulateSlide(state, dirIndex);
+  if (!sim.valid) return;
+
+  isAnimating = true;
+  updateHUD();
+  beep(220, 0.12, 'triangle');
+
+  const tempLines = [];
+  for (let i = 1; i < sim.path.length; i++) {
+    const prev = sim.path[i - 1];
+    const next = sim.path[i];
+    if (!isReplay) {
+      tempLines.push(drawTrailSegment(prev, next));
+    }
+    positionBall(next.r, next.c);
+    await sleep(65);
+
+    const key = `${next.r},${next.c}`;
+    const cellEl = boardEl.querySelector(`.cell[data-r="${next.r}"][data-c="${next.c}"]`);
+    if (cellEl && cellEl.classList.contains('gem') && !state.collectedKeys.has(key)) {
+      cellEl.classList.add('collected');
+      spawnBurst(next.r, next.c, false);
+      beep(880, 0.2);
+    }
+  }
+
+  if (sim.hitMine) {
+    spawnBurst(sim.endBall.r, sim.endBall.c, true);
+    beep(90, 0.4, 'sawtooth');
+  }
+
+  if (!isReplay) {
+    setTimeout(() => tempLines.forEach(l => l.remove()), 250);
+  }
+
+  let gained = 0;
+  for (const key of sim.collectedNow) {
+    const [r, c] = key.split(',');
+    gained += state.grid[r][c].value;
+  }
+  const from = { ...state.ball };
+  const text = `${squareName(from)} → ${squareName(sim.endBall)}${gained ? ` +${gained}` : ''}${sim.hitMine ? ' 💥' : ''}`;
+  moveLog[state.history.length] = { from, to: { ...sim.endBall }, text };
+
+  applyMove(state, sim);
+  isAnimating = false;
+  renderBoard();
+}
+
+function loadLevel(levelId) {
+  cancelSolver();
+  clearSolutionVisuals();
+  currentLevel = LEVELS.find(l => l.id === levelId) || LEVELS[0];
+  levelDesc.textContent = currentLevel.description;
+  state = createGameState(currentLevel);
+  lastSolution = null;
+  comparisonResults.clear();
+  optimalEl.textContent = '—';
+  replayBtn.disabled = true;
+  solverStatusEl.textContent = 'Ready';
+  renderComparisonTable();
+  renderBoard();
+}
+
+function performUndo() {
+  if (isAnimating) return;
+  clearSolutionVisuals();
+  if (undoMove(state)) {
+    renderBoard();
+  }
+}
+
+function performRestart() {
+  if (isAnimating) return;
+  clearSolutionVisuals();
+  state = createGameState(currentLevel);
+  renderBoard();
+}
+
+// Event Listeners
+levelSelect.addEventListener('change', (e) => loadLevel(e.target.value));
+undoBtn.addEventListener('click', performUndo);
+dpadUndoBtn.addEventListener('click', performUndo);
+restartBtn.addEventListener('click', performRestart);
+
+dpadEl.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-dir]');
+  if (!btn) return;
+  handleMove(Number(btn.dataset.dir));
+});
+
+boardEl.addEventListener('click', (e) => {
+  const cell = e.target.closest('.cell');
+  if (!cell) return;
+  const r = Number(cell.dataset.r);
+  const c = Number(cell.dataset.c);
+  const dr = Math.sign(r - state.ball.r);
+  const dc = Math.sign(c - state.ball.c);
+  if (dr === 0 && dc === 0) return;
+
+  const dir = DIRECTIONS.find(d => d.dr === dr && d.dc === dc);
+  if (dir) handleMove(dir.id);
+});
+
+const KEY_TO_DIR = {
+  '8': 0, 'w': 0, 'ArrowUp': 0,
+  '9': 1, 'e': 1,
+  '6': 2, 'd': 2, 'ArrowRight': 2,
+  '3': 3, 'c': 3,
+  '2': 4, 'x': 4, 'ArrowDown': 4,
+  '1': 5, 'z': 5,
+  '4': 6, 'a': 6, 'ArrowLeft': 6,
+  '7': 7, 'q': 7,
+};
+
