@@ -278,6 +278,106 @@ function loadLevel(levelId) {
   renderBoard();
 }
 
+function cancelSolver() {
+  if (activeWorker) {
+    activeWorker.terminate();
+    activeWorker = null;
+    solveBtn.disabled = false;
+    cancelBtn.disabled = true;
+    solverStatusEl.textContent = 'Cancelled';
+  }
+}
+
+function runSolver() {
+  if (activeWorker || isAnimating) return;
+
+  const selectedId = solverSelect.value;
+  const queue = [selectedId];
+  for (const s of SOLVERS) {
+    if (s.id !== selectedId && !comparisonResults.has(s.id)) {
+      queue.push(s.id);
+    }
+  }
+
+  solveBtn.disabled = true;
+  cancelBtn.disabled = false;
+
+  const startState = createGameState(currentLevel);
+  const stateData = {
+    ...startState,
+    collectedKeys: Array.from(startState.collectedKeys),
+  };
+
+  function runNext(index) {
+    if (index >= queue.length) {
+      activeWorker = null;
+      solveBtn.disabled = false;
+      cancelBtn.disabled = true;
+      return;
+    }
+
+    const solverId = queue[index];
+    solverStatusEl.textContent = `Solving (${solverId})...`;
+    activeWorker = new Worker('js/worker.js', { type: 'module' });
+
+    activeWorker.onmessage = (event) => {
+      const { result, error } = event.data;
+      activeWorker.terminate();
+      activeWorker = null;
+
+      if (error) {
+        solveBtn.disabled = false;
+        cancelBtn.disabled = true;
+        solverStatusEl.textContent = `Error: ${error}`;
+        return;
+      }
+
+      if (solverId === selectedId) {
+        lastSolution = result;
+        optimalEl.textContent = result.bestScore;
+        replayBtn.disabled = result.bestMoves.length === 0;
+      }
+      comparisonResults.set(result.solverId, result);
+      renderComparisonTable();
+      solverStatusEl.textContent = `Done (${result.timeMs.toFixed(1)} ms)`;
+      runNext(index + 1);
+    };
+
+    activeWorker.onerror = (err) => {
+      activeWorker.terminate();
+      activeWorker = null;
+      solveBtn.disabled = false;
+      cancelBtn.disabled = true;
+      solverStatusEl.textContent = `Worker error: ${err.message}`;
+    };
+
+    activeWorker.postMessage({ solverId, stateData });
+  }
+
+  runNext(0);
+}
+
+function renderComparisonTable() {
+  if (comparisonResults.size === 0) {
+    comparisonBody.innerHTML =
+      '<tr><td colspan="5" class="empty-row">Run Solve (Enter) to compare</td></tr>';
+    return;
+  }
+
+  comparisonBody.innerHTML = '';
+  for (const res of comparisonResults.values()) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${res.solverName}</td>
+      <td><strong>${res.bestScore}</strong></td>
+      <td>${res.positionsExplored.toLocaleString()}</td>
+      <td>${res.branchesPruned.toLocaleString()}</td>
+      <td>${res.timeMs.toFixed(1)}</td>
+    `;
+    comparisonBody.appendChild(tr);
+  }
+}
+
 function performUndo() {
   if (isAnimating) return;
   clearSolutionVisuals();
