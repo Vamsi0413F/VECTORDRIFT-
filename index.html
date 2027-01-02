@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vector Drift — DAA Case Study</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Large Centre Board Column -->
+    <main class="board-column">
+      <!-- Top Player Bar: Solver & Optimal Score -->
+      <div class="player-bar top-bar">
+        <div class="player-info">
+          <span class="avatar solver-avatar">AI</span>
+          <div>
+            <div class="player-name">Solver</div>
+            <div id="solver-status" class="player-sub">Ready</div>
+          </div>
+        </div>
+        <div class="clock-box">
+          <span class="clock-label">Optimal</span>
+          <span id="optimal-value" class="clock-value">—</span>
+        </div>
+      </div>
+
+      <!-- 10x8 Chess-Style Board -->
+      <div id="board-wrapper" class="board-wrapper">
+        <div id="board" class="board" aria-label="Game board"></div>
+        <svg id="overlay-svg" class="overlay-svg" aria-hidden="true"></svg>
+        <div id="effects-layer" class="effects-layer" aria-hidden="true"></div>
+        <div id="ball" class="ball" aria-hidden="true"></div>
+      </div>
+
+      <!-- Bottom Player Bar: You, Your Score & Moves Left -->
+      <div class="player-bar bottom-bar">
+        <div class="player-info">
+          <span class="avatar you-avatar">YOU</span>
+          <div>
+            <div class="player-name">You</div>
+            <div class="player-sub">Score: <strong id="score-value">0</strong></div>
+          </div>
+        </div>
+        
+        <div class="clock-box moves-clock">
+          <span class="clock-label">Moves</span>
+          <span id="moves-value" class="clock-value">7</span>
+        </div>
+      </div>
+    </main>
+
+    <aside class="right-panel">
+      <div class="brand"><h1>Vector Drift</h1><span class="subtitle">DAA Review 1</span></div>
+      <nav class="tabs"><button type="button" class="tab active" data-tab="play">Play</button><button type="button" class="tab" data-tab="controls">Controls</button><button type="button" class="tab" data-tab="legend">Legend</button></nav>
+      <div class="tab-page" id="tab-play">
+        <div class="sidebar-group">
+        <label for="level-select">Level</label>
+        <select id="level-select"></select>
+        <p id="level-desc" class="level-desc"></p>
+          </div>
+
+      
+        <div class="solver-controls">
+          <select id="solver-select"></select>
+          <button id="solve-btn" type="button" class="primary">Solve</button>
+          <button id="cancel-btn" type="button" class="danger" disabled>Cancel</button>
+        </div>
+        <button id="replay-btn" type="button" class="full-btn" disabled>Replay Solution</button>
+      
+        <table class="comparison-table">
+          <thead>
+            <tr>
+              <th>Solver</th>
+              <th>Best</th>
+              <th>Explored</th>
+              <th>Pruned</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody id="comparison-body">
+            <tr>
+              <td colspan="5" class="empty-row">Run Solve (Enter) to compare</td>
+            </tr>
+          </tbody>
+        </table>
+        <ol id="move-list" class="move-list"></ol>
+      </div>
+      <div class="tab-page" id="tab-controls" hidden>
+        <p class="hint">QWE / AD / ZXC, Arrows, Numpad, or click board</p>
+        <div id="dpad" class="dpad">
+          <button data-dir="7" title="Up-Left (Q / 7)">↖<span class="key-tag">Q</span></button>
+          <button data-dir="0" title="Up (W / ↑ / 8)">↑<span class="key-tag">W</span></button>
+          <button data-dir="1" title="Up-Right (E / 9)">↗<span class="key-tag">E</span></button>
+          <button data-dir="6" title="Left (A / ← / 4)">←<span class="key-tag">A</span></button>
+          <button id="dpad-undo-btn" type="button" class="dpad-undo" title="Undo (S)">Undo<span class="key-tag">S</span></button>
+          <button data-dir="2" title="Right (D / → / 6)">→<span class="key-tag">D</span></button>
+          <button data-dir="5" title="Down-Left (Z / 1)">↙<span class="key-tag">Z</span></button>
+          <button data-dir="4" title="Down (X / ↓ / 2)">↓<span class="key-tag">X</span></button>
+          <button data-dir="3" title="Down-Right (C / 3)">↘<span class="key-tag">C</span></button>
+        </div>
+      
+      </div>
+      <div class="tab-page" id="tab-legend" hidden>
+        <ul class="legend-list">
+          <li><span class="leg-icon leg-ball"></span> Ball</li>
+          <li><span class="leg-icon leg-wall"></span> Wall</li>
+          <li><span class="leg-icon leg-stop"></span> Stop Square</li>
+          <li><span class="leg-icon leg-gem-1">1</span> Gem (1 / 3 / 5)</li>
+          <li><span class="leg-icon leg-mine">✸</span> Mine (-2 extra)</li>
+          <li><span class="leg-icon leg-boost">➜</span> Boost Pad</li>
+        </ul>
+      </div>
+      <div class="bar-actions">
+          <button id="undo-btn" type="button">Undo (S)</button>
+          <button id="restart-btn" type="button">Restart (R)</button>
+        </div>
+    </aside>
+  </div>
+
+  <script>
+    const tabButtons = document.querySelectorAll('.tab');
+    for (let i = 0; i < tabButtons.length; i++) {
+      tabButtons[i].addEventListener('click', function () {
+        for (let j = 0; j < tabButtons.length; j++) {
+          const active = j === i;
+          tabButtons[j].classList.toggle('active', active);
+          document.getElementById('tab-' + tabButtons[j].dataset.tab).hidden = !active;
+        }
+        tabButtons[i].blur();
+      });
+    }
+  </script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
+
